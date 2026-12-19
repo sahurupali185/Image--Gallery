@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Gallery</title>
+<style>
+:root{--bg:#eef1f4;--ink:#17212b;--card:#fff;--accent:#1f5fbf;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#121a23;--ink:#e8eef4;--card:#1c2733;--accent:#7fb0ff;color-scheme:dark}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:24px 16px}
+main{max-width:1000px;margin:auto}
+h1{margin-bottom:16px}
+button{font:inherit;cursor:pointer;border:2px solid var(--accent);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 14px;transition:.25s}
+button:hover,button.active{background:var(--accent);color:var(--bg)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.item{padding:0;border:0;overflow:hidden;position:relative;aspect-ratio:4/3}
+.item img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}
+.item span{position:absolute;inset:auto 0 0;padding:8px;background:#000a;color:#fff;transform:translateY(100%);transition:transform .3s}
+.item:hover img,.item:focus-visible img{transform:scale(1.08)}
+.item:hover span,.item:focus-visible span{transform:none}
+.item[hidden]{display:none}
+.lightbox{position:fixed;inset:0;background:#000e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;opacity:0;visibility:hidden;transition:.3s}
+.lightbox.open{opacity:1;visibility:visible}
+.lightbox img{max-width:100%;max-height:70vh;border-radius:8px}
+.controls{display:flex;gap:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Image Gallery</h1>
+  <nav id="filters"></nav>
+  <div class="gallery" id="gallery"></div>
+</main>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image viewer">
+  <img id="big" alt="">
+  <p id="caption"></p>
+  <div class="controls">
+    <button id="prev">Previous</button>
+    <button id="close">Close</button>
+    <button id="next">Next</button>
+  </div>
+</div>
+
+<script>
+// Pictures (work without internet)
+function art(c1, c2, icon) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="800" height="600" fill="url(#g)"/><text x="400" y="370" font-size="200" text-anchor="middle">${icon}</text></svg>`;
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}
+const images = [];
+images.push({ title: "Mountain", category: "Nature", src: art("#b7e4a8", "#1e6b52", "🏔️") });
+images.push({ title: "Forest", category: "Nature", src: art("#b7e4a8", "#1e6b52", "🌲") });
+images.push({ title: "Beach", category: "Nature", src: art("#b7e4a8", "#1e6b52", "🏖️") });
+images.push({ title: "Flower", category: "Nature", src: art("#b7e4a8", "#1e6b52", "🌸") });
+images.push({ title: "Sunset", category: "Nature", src: art("#b7e4a8", "#1e6b52", "🌅") });
+images.push({ title: "City", category: "City", src: art("#a18cd1", "#2c3e70", "🏙️") });
+images.push({ title: "Bridge", category: "City", src: art("#a18cd1", "#2c3e70", "🌉") });
+images.push({ title: "Night", category: "City", src: art("#a18cd1", "#2c3e70", "🌃") });
+images.push({ title: "Castle", category: "City", src: art("#a18cd1", "#2c3e70", "🏰") });
+images.push({ title: "Pizza", category: "Food", src: art("#ffe29f", "#d35400", "🍕") });
+images.push({ title: "Burger", category: "Food", src: art("#ffe29f", "#d35400", "🍔") });
+images.push({ title: "Cake", category: "Food", src: art("#ffe29f", "#d35400", "🍰") });
+images.push({ title: "Coffee", category: "Food", src: art("#ffe29f", "#d35400", "☕") });
+images.push({ title: "Cat", category: "Animals", src: art("#8ec5fc", "#355c7d", "🐱") });
+images.push({ title: "Dog", category: "Animals", src: art("#8ec5fc", "#355c7d", "🐶") });
+images.push({ title: "Fox", category: "Animals", src: art("#8ec5fc", "#355c7d", "🦊") });
+images.push({ title: "Panda", category: "Animals", src: art("#8ec5fc", "#355c7d", "🐼") });
+images.push({ title: "Rabbit", category: "Animals", src: art("#8ec5fc", "#355c7d", "🐰") });
+
+images.push({ title: "River", category: "Nature", src: art("#b7e4a8", "#1e6b52", "🏞️") });
+images.push({ title: "Desert", category: "Nature", src: art("#b7e4a8", "#1e6b52", "🏜️") });
+images.push({ title: "Volcano", category: "Nature", src: art("#b7e4a8", "#1e6b52", "🌋") });
+images.push({ title: "Rainbow", category: "Nature", src: art("#b7e4a8", "#1e6b52", "🌈") });
+images.push({ title: "Tree", category: "Nature", src: art("#b7e4a8", "#1e6b52", "🌳") });
+images.push({ title: "Ice Cream", category: "Food", src: art("#ffe29f", "#d35400", "🍨") });
+images.push({ title: "Donut", category: "Food", src: art("#ffe29f", "#d35400", "🍩") });
+images.push({ title: "Noodles", category: "Food", src: art("#ffe29f", "#d35400", "🍜") });
+images.push({ title: "Mango", category: "Food", src: art("#ffe29f", "#d35400", "🥭") });
+images.push({ title: "Apple", category: "Food", src: art("#ffe29f", "#d35400", "🍎") });
+images.push({ title: "Lion", category: "Animals", src: art("#8ec5fc", "#355c7d", "🦁") });
+images.push({ title: "Tiger", category: "Animals", src: art("#8ec5fc", "#355c7d", "🐯") });
+images.push({ title: "Elephant", category: "Animals", src: art("#8ec5fc", "#355c7d", "🐘") });
+images.push({ title: "Peacock", category: "Animals", src: art("#8ec5fc", "#355c7d", "🦚") });
+images.push({ title: "Butterfly", category: "Animals", src: art("#8ec5fc", "#355c7d", "🦋") });
+images.push({ title: "Car", category: "Vehicles", src: art("#fbc2a4", "#6a4c7d", "🚗") });
+images.push({ title: "Bus", category: "Vehicles", src: art("#fbc2a4", "#6a4c7d", "🚌") });
+images.push({ title: "Train", category: "Vehicles", src: art("#fbc2a4", "#6a4c7d", "🚆") });
+images.push({ title: "Bike", category: "Vehicles", src: art("#fbc2a4", "#6a4c7d", "🏍️") });
+images.push({ title: "Plane", category: "Vehicles", src: art("#fbc2a4", "#6a4c7d", "✈️") });
+images.push({ title: "Rocket", category: "Vehicles", src: art("#fbc2a4", "#6a4c7d", "🚀") });
+images.push({ title: "Ship", category: "Vehicles", src: art("#fbc2a4", "#6a4c7d", "🚢") });
+images.push({ title: "Cricket", category: "Sports", src: art("#d4fc79", "#2f7d4f", "🏏") });
+images.push({ title: "Football", category: "Sports", src: art("#d4fc79", "#2f7d4f", "⚽") });
+images.push({ title: "Basketball", category: "Sports", src: art("#d4fc79", "#2f7d4f", "🏀") });
+images.push({ title: "Tennis", category: "Sports", src: art("#d4fc79", "#2f7d4f", "🎾") });
+images.push({ title: "Badminton", category: "Sports", src: art("#d4fc79", "#2f7d4f", "🏸") });
+images.push({ title: "Chess", category: "Sports", src: art("#d4fc79", "#2f7d4f", "♟️") });
+images.push({ title: "Laptop", category: "Objects", src: art("#c2d3f5", "#3b4a8f", "💻") });
+images.push({ title: "Camera", category: "Objects", src: art("#c2d3f5", "#3b4a8f", "📷") });
+images.push({ title: "Books", category: "Objects", src: art("#c2d3f5", "#3b4a8f", "📚") });
+images.push({ title: "Guitar", category: "Objects", src: art("#c2d3f5", "#3b4a8f", "🎸") });
+images.push({ title: "Clock", category: "Objects", src: art("#c2d3f5", "#3b4a8f", "⏰") });
+images.push({ title: "Gift", category: "Objects", src: art("#c2d3f5", "#3b4a8f", "🎁") });
+
+// Real photos (need internet). If one fails, the cartoon picture is shown.
+images.forEach((image, n) => {
+  image.backup = image.src;
+  image.src = `https://loremflickr.com/800/600/${encodeURIComponent(image.title.replace(" ", "").toLowerCase())}?lock=${n + 1}`;
+});
+
+// Different photo for Donut
+images.find(i => i.title === "Donut").src = "https://loremflickr.com/800/600/doughnut?lock=101";
+
+const $ = id => document.getElementById(id);
+let visible = images;   // images in the selected category
+let current = 0;
+
+const items = images.map(image => {
+  const item = document.createElement("button");
+  item.className = "item";
+  item.innerHTML = `<img src="${image.src}" alt="${image.title}" loading="lazy"><span>${image.title}</span>`;
+  item.onclick = () => { show(visible.indexOf(image)); $("lightbox").classList.add("open"); setTimeout(() => $("close").focus(), 50); };
+  const img = item.querySelector("img");
+  img.onerror = () => { img.onerror = null; img.src = image.src = image.backup; };
+  $("gallery").appendChild(item);
+  return item;
+});
+
+["All", ...new Set(images.map(i => i.category))].forEach((name, n) => {
+  const b = document.createElement("button");
+  b.textContent = name;
+  if (n === 0) b.className = "active";
+  b.onclick = () => {
+    document.querySelectorAll("#filters button").forEach(x => x.classList.toggle("active", x === b));
+    visible = images.filter(i => name === "All" || i.category === name);
+    items.forEach((el, k) => el.hidden = !visible.includes(images[k]));
+  };
+  $("filters").appendChild(b);
+});
+
+// Speaks the name of any picture or category button you tap
+document.addEventListener("click", e => {
+  const button = e.target.closest(".item, #filters button");
+  if (!button || !("speechSynthesis" in window)) return;
+  const words = button.querySelector("span") || button;
+  speechSynthesis.cancel();
+  const voice = new SpeechSynthesisUtterance(words.textContent);
+  voice.lang = "en-IN";
+  speechSynthesis.speak(voice);
+});
+
+function show(index) {
+  current = (index + visible.length) % visible.length;  // wraps around
+  const image = visible[current];
+  $("big").src = image.src;
+  $("big").alt = image.title;
+  $("caption").textContent = `${image.title} (${current + 1} of ${visible.length})`;
+}
+
+const close = () => $("lightbox").classList.remove("open");
+$("prev").onclick = () => show(current - 1);
+$("next").onclick = () => show(current + 1);
+$("close").onclick = close;
+$("lightbox").onclick = e => { if (e.target === $("lightbox")) close(); };
+
+document.addEventListener("keydown", e => {
+  if (!$("lightbox").classList.contains("open")) return;
+  if (e.key === "Escape") close();
+  if (e.key === "ArrowLeft") show(current - 1);
+  if (e.key === "ArrowRight") show(current + 1);
+});
+</script>
+<!-- Code injected by live-server -->
+<script>
+	// <![CDATA[  <-- For SVG support
+	if ('WebSocket' in window) {
+		(function () {
+			function refreshCSS() {
+				var sheets = [].slice.call(document.getElementsByTagName("link"));
+				var head = document.getElementsByTagName("head")[0];
+				for (var i = 0; i < sheets.length; ++i) {
+					var elem = sheets[i];
+					var parent = elem.parentElement || head;
+					parent.removeChild(elem);
+					var rel = elem.rel;
+					if (elem.href && typeof rel != "string" || rel.length == 0 || rel.toLowerCase() == "stylesheet") {
+						var url = elem.href.replace(/(&|\?)_cacheOverride=\d+/, '');
+						elem.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cacheOverride=' + (new Date().valueOf());
+					}
+					parent.appendChild(elem);
+				}
+			}
+			var protocol = window.location.protocol === 'http:' ? 'ws://' : 'wss://';
+			var address = protocol + window.location.host + window.location.pathname + '/ws';
+			var socket = new WebSocket(address);
+			socket.onmessage = function (msg) {
+				if (msg.data == 'reload') window.location.reload();
+				else if (msg.data == 'refreshcss') refreshCSS();
+			};
+			if (sessionStorage && !sessionStorage.getItem('IsThisFirstTime_Log_From_LiveServer')) {
+				console.log('Live reload enabled.');
+				sessionStorage.setItem('IsThisFirstTime_Log_From_LiveServer', true);
+			}
+		})();
+	}
+	else {
+		console.error('Upgrade your browser. This Browser is NOT supported WebSocket for Live-Reloading.');
+	}
+	// ]]>
+</script>
+</body>
+</html>
